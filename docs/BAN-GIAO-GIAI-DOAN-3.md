@@ -11,7 +11,7 @@ Có hai hệ thống, đừng nhầm:
 
 | Hệ thống | Ai lo | Ở đâu |
 |---|---|---|
-| **Website imob.vn** (repo này) | đội web | React + Vite, API Python `chatbot-python/`, máy chủ CMC `ssh chung` |
+| **Website imob.vn** (repo này) | đội web | React + Vite, API Python `chatbot-python/`, máy chủ 103.170.123.171 `ssh imob` (từ 07/12/2026; trước đó máy CMC `ssh chung`) |
 | **Nền tảng chatbot** (kho tri thức, AI, khung chat) | anh Thắng | https://chatbot.imob.vn. Website chỉ **chèn** khung chat của nền tảng, không tự trả lời |
 
 ## 2. Đã xong và đang chạy trên imob.vn
@@ -79,7 +79,7 @@ Thứ tự gợi ý: làm **A** trước (không phụ thuộc ai); **B** cần 
 | Việc | Ai | Cách làm |
 |---|---|---|
 | Bảng màu web vẫn tím | người có tài khoản `/admin` | imob.vn/admin → Giao diện → chọn **"Bản địa"** → Lưu. Sửa luôn lời chào bot (đang là câu cũ về Zalo Mini App) |
-| Nạp lại nginx để trang HTML không bị lưu đệm cũ | quản trị máy chủ | `ssh chung "nginx -t && systemctl reload nginx"` (cấu hình đã sửa sẵn, đã kiểm tra cú pháp; bản cũ: `/root/nginx-imob.bak-20261116`) |
+| Nạp lại nginx để trang HTML không bị lưu đệm cũ | quản trị máy chủ | `ssh imob "nginx -t && systemctl reload nginx"` (cấu hình đã sửa sẵn, đã kiểm tra cú pháp; bản cũ: `/root/nginx-imob.bak-20261116`) |
 
 ## 5. Cách làm việc
 
@@ -117,7 +117,7 @@ cd chatbot-python && python run_tests.py
 
 ```bash
 git push
-ssh chung "bash /var/www/imob/trien-khai.sh"   # tự kiểm thử, build, hỏng thì tự quay về bản cũ
+ssh imob "bash /var/www/imob/trien-khai.sh"   # tự kiểm thử, build, hỏng thì tự quay về bản cũ
 ```
 
 Kịch bản triển khai **không** chép cấu hình nginx. Sửa `trien-khai/nginx-*.conf` thì phải chép tay

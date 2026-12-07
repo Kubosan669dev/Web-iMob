@@ -8,7 +8,8 @@ là bảng "Bản địa" (`ban-dia`).
 
 > **Người mới tiếp nhận:** đọc [docs/BAN-GIAO-GIAI-DOAN-3.md](docs/BAN-GIAO-GIAI-DOAN-3.md) trước: việc đang làm, việc cần làm, các nguyên tắc phải giữ.
 
-Website chạy thật tại **https://imob.vn** trên một máy chủ CMC. Gồm ba phần:
+Website chạy thật tại **https://imob.vn** trên máy chủ **103.170.123.171** (gọi tắt `ssh imob`;
+chuyển từ máy CMC 162.4.8.113 ngày 07/12/2026). Gồm ba phần:
 
 | Phần | Thư mục | Là gì |
 |---|---|---|
@@ -89,11 +90,20 @@ npm run test:doitac    # biểu tượng đối tác ở trang chủ và /admin 
 
 ```bash
 git push
-ssh chung "bash /var/www/imob/trien-khai.sh"
+ssh imob "bash /var/www/imob/trien-khai.sh"
 ```
 
 Script tự chạy kiểm tra, build, đổi sang bản mới; hỏng bước nào thì tự quay về
 bản cũ. Chi tiết: `trien-khai/README.md`.
+
+**Máy imob dùng chung với phần mềm khác** (quản lý thuê đất, chạy trong Docker).
+Cổng 80 do gateway Docker của phần mềm đó giữ; imob chỉ thêm một file riêng
+`/opt/gateway/conf.d/zz-imob-vn.conf` để chuyển `http://imob.vn` sang https
+(và cho Let's Encrypt gia hạn). nginx của imob chỉ nghe cổng 443. Không sửa
+các container hay file khác của phần mềm kia. Máy chỉ 1 nhân, 1,4 GB RAM:
+một lần triển khai mất khoảng 10 phút.
+
+`chatbot.imob.vn`, `cms.imob.vn`, `demo.imob.vn` vẫn ở máy CMC (`ssh chung`).
 
 ## Tài khoản thành viên (đã gỡ khỏi website)
 

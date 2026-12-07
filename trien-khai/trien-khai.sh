@@ -141,7 +141,7 @@ TEN_MIEN_KT="${TEN_MIEN_KT:-127.0.0.1}"
 curl -fsSL --max-time 10 \
      --resolve "${TEN_MIEN_KT}:80:127.0.0.1" \
      --resolve "${TEN_MIEN_KT}:443:127.0.0.1" \
-     "http://${TEN_MIEN_KT}/" 2>/dev/null | grep -q 'id="root"' \
+     "https://${TEN_MIEN_KT}/" 2>/dev/null | grep -q 'id="root"' \
   || quay_lui "nginx không trả về trang của mình (thử qua ${TEN_MIEN_KT})."
 
 echo "==> Dọn bản cũ (giữ $GIU_LAI bản gần nhất)"
