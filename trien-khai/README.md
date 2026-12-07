@@ -1,5 +1,12 @@
 # Triển khai website iMob lên máy chủ thuê
 
+> **Từ 07/12/2026 imob.vn chạy ở máy 103.170.123.171** (`ssh imob`), dùng chung với
+> phần mềm quản lý thuê đất. Khác sơ đồ bên dưới: cổng 80 do gateway Docker của
+> phần mềm kia giữ, imob chỉ thêm file `/opt/gateway/conf.d/zz-imob-vn.conf`
+> (chuyển http→https cho imob.vn); nginx của imob chỉ nghe 443 (`nginx-imob.conf`);
+> chứng chỉ gia hạn kiểu webroot (`/var/www/letsencrypt`, Let's Encrypt đi theo
+> chuyển hướng 301 từ cổng 80 sang 443).
+
 Bộ này đưa dự án từ Render (bản demo, ngủ sau 15 phút) sang một máy chủ thuê
 chạy thật.
 
