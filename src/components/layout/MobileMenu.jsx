@@ -114,9 +114,9 @@ export default function MobileMenu({ open, onClose, pathname }) {
               variants={itemVariants}
               className="space-y-2.5 border-t border-line p-5"
             >
-              <Button href="/dang-nhap" variant="outline" className="w-full" onClick={onClose}>
+              <Button href={nguoi ? "/tai-khoan" : "/dang-nhap"} variant="outline" className="w-full" onClick={onClose}>
                 <UserRound className="h-4 w-4" aria-hidden="true" />
-                {nguoi ? `Tài khoản: ${tenGoi(nguoi)}` : "Đăng nhập / Đăng ký"}
+                {nguoi ? `Trang cá nhân: ${tenGoi(nguoi)}` : "Đăng nhập / Đăng ký"}
               </Button>
               <Button
                 href={`tel:${congTy.phone.replace(/\s/g, "")}`}

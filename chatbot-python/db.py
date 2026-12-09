@@ -274,6 +274,67 @@ CREATE INDEX IF NOT EXISTS tu_lieu_hang_doi
     ON tu_lieu (trang_thai, tao_luc);
 CREATE INDEX IF NOT EXISTS tu_lieu_theo_nguoi
     ON tu_lieu (nguoi_gui, tao_luc DESC);
+
+-- ============================================================
+-- TRANG CÁ NHÂN + QUẢN LÝ TÀI KHOẢN (09/12/2026, xem api_ca_nhan.py)
+-- ============================================================
+-- Thông tin thêm do thành viên tự điền (đều không bắt buộc).
+--   noi_song:     xã/phường đang sống, chữ tự do (gợi ý theo danh sách địa
+--                 phương). Sau này dùng để gửi khảo sát đúng người.
+--   anh_google:   địa chỉ ảnh đại diện Google trả về lúc đăng nhập Google.
+--   anh_dai_dien: mã ảnh TỰ TẢI LÊN (bảng anh_dai_dien). Có thì ưu tiên hơn
+--                 ảnh Google.
+--   bi_khoa:      quản trị khoá. Khoá thì không đăng nhập, không gọi được các
+--                 đường /api/toi..., nhưng dữ liệu vẫn giữ nguyên.
+ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS so_dien_thoai TEXT;
+ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS noi_song TEXT;
+ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS anh_google TEXT;
+ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS anh_dai_dien TEXT;
+ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS bi_khoa BOOLEAN NOT NULL DEFAULT false;
+
+-- Ảnh đại diện tự tải lên. Bảng RIÊNG, không dùng chung bảng anh của trang
+-- quản trị: ảnh ở đó hiện trong thư viện ảnh của admin và tính vào hạn mức kho
+-- ảnh website — trộn ảnh chân dung của khách vào đó là sai chỗ cả hai đằng.
+-- Mã ảnh ngẫu nhiên (không dùng tên đăng nhập làm đường dẫn) để không ai dò
+-- được danh sách thành viên qua đường dẫn ảnh.
+CREATE TABLE IF NOT EXISTS anh_dai_dien (
+    id            TEXT PRIMARY KEY,
+    ten_dang_nhap TEXT NOT NULL UNIQUE
+                  REFERENCES nguoi_dung (ten_dang_nhap) ON DELETE CASCADE,
+    kieu          TEXT NOT NULL,
+    du_lieu       BYTEA NOT NULL,
+    tao_luc       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Lịch sử hỏi trợ lý AI. Khung chat là của nền tảng anh Thắng nên câu hỏi và
+-- câu trả lời KHÔNG đi qua máy chủ này; trình duyệt đọc lại từ khung chat rồi
+-- gửi về đây (src/components/chatbot/GhiLichSuChat.jsx). Theo yêu cầu
+-- 09/12/2026: thành viên KHÔNG tự xoá được; xoá tài khoản thì xoá theo.
+CREATE TABLE IF NOT EXISTS lich_su_chat (
+    id            BIGSERIAL PRIMARY KEY,
+    ten_dang_nhap TEXT NOT NULL
+                  REFERENCES nguoi_dung (ten_dang_nhap) ON DELETE CASCADE,
+    dia_phuong    TEXT NOT NULL DEFAULT '',
+    cau_hoi       TEXT NOT NULL,
+    tra_loi       TEXT NOT NULL,
+    tao_luc       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS lich_su_chat_theo_nguoi
+    ON lich_su_chat (ten_dang_nhap, id DESC);
+
+-- Các điểm VR360 đã xem (trang /tour-360).
+CREATE TABLE IF NOT EXISTS lich_su_vr (
+    id            BIGSERIAL PRIMARY KEY,
+    ten_dang_nhap TEXT NOT NULL
+                  REFERENCES nguoi_dung (ten_dang_nhap) ON DELETE CASCADE,
+    tour          TEXT NOT NULL,
+    diem          TEXT NOT NULL,
+    ten_tour      TEXT NOT NULL DEFAULT '',
+    ten_diem      TEXT NOT NULL DEFAULT '',
+    tao_luc       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS lich_su_vr_theo_nguoi
+    ON lich_su_vr (ten_dang_nhap, id DESC);
 """
 
 
@@ -474,7 +535,8 @@ def ghi_noi_dung(khoa: str, du_lieu, nguoi_sua: str) -> None:
 # Tài khoản
 # ============================================================
 COT_NGUOI_DUNG = (
-    "ten_dang_nhap, mat_khau_hash, vai_tro, ho_ten, dang_nhap_luc, tao_luc, email"
+    "ten_dang_nhap, mat_khau_hash, vai_tro, ho_ten, dang_nhap_luc, tao_luc, email, "
+    "google_sub, so_dien_thoai, noi_song, anh_google, anh_dai_dien, bi_khoa"
 )
 
 
@@ -592,6 +654,202 @@ def doi_mat_khau(ten_dang_nhap: str, mat_khau_hash: str) -> bool:
         kq = conn.execute(
             "UPDATE nguoi_dung SET mat_khau_hash = %s WHERE ten_dang_nhap = %s RETURNING 1",
             (mat_khau_hash, ten_dang_nhap),
+        ).fetchone()
+    return kq is not None
+
+
+# ============================================================
+# Trang cá nhân + quản lý tài khoản (09/12/2026)
+# ============================================================
+def sua_ho_so(ten_dang_nhap: str, ho_ten: str, so_dien_thoai: str, noi_song: str) -> dict | None:
+    """Ghi đè cả ba ô (gửi trống = xoá). None nếu tài khoản không còn."""
+    with pool().connection() as conn:
+        return conn.execute(
+            f"""
+            UPDATE nguoi_dung
+               SET ho_ten = %s, so_dien_thoai = %s, noi_song = %s
+             WHERE ten_dang_nhap = %s
+            RETURNING {COT_NGUOI_DUNG}
+            """,
+            (ho_ten or None, so_dien_thoai or None, noi_song or None, ten_dang_nhap),
+        ).fetchone()
+
+
+def dat_anh_google(ten_dang_nhap: str, dia_chi: str) -> None:
+    """Cập nhật ảnh Google mỗi lần đăng nhập (người ta đổi ảnh bên Google thì
+    ở đây cũng đổi theo). Hỏng thì kệ, đừng chặn đăng nhập."""
+    try:
+        with pool().connection() as conn:
+            conn.execute(
+                "UPDATE nguoi_dung SET anh_google = %s WHERE ten_dang_nhap = %s",
+                (dia_chi or None, ten_dang_nhap),
+            )
+    except Exception:  # noqa: BLE001
+        log.warning("Không ghi được ảnh Google của %s", ten_dang_nhap)
+
+
+def luu_anh_dai_dien(ten_dang_nhap: str, ma: str, kieu: str, du_lieu: bytes) -> None:
+    """Thay ảnh đại diện: xoá ảnh cũ, thêm ảnh mới, trỏ tài khoản sang — MỘT
+    giao dịch, để không bao giờ có lúc tài khoản trỏ vào ảnh đã bị xoá."""
+    with pool().connection() as conn:
+        with conn.transaction():
+            conn.execute("DELETE FROM anh_dai_dien WHERE ten_dang_nhap = %s", (ten_dang_nhap,))
+            conn.execute(
+                "INSERT INTO anh_dai_dien (id, ten_dang_nhap, kieu, du_lieu) VALUES (%s, %s, %s, %s)",
+                (ma, ten_dang_nhap, kieu, du_lieu),
+            )
+            conn.execute(
+                "UPDATE nguoi_dung SET anh_dai_dien = %s WHERE ten_dang_nhap = %s",
+                (ma, ten_dang_nhap),
+            )
+
+
+def xoa_anh_dai_dien(ten_dang_nhap: str) -> None:
+    with pool().connection() as conn:
+        with conn.transaction():
+            conn.execute("DELETE FROM anh_dai_dien WHERE ten_dang_nhap = %s", (ten_dang_nhap,))
+            conn.execute(
+                "UPDATE nguoi_dung SET anh_dai_dien = NULL WHERE ten_dang_nhap = %s",
+                (ten_dang_nhap,),
+            )
+
+
+def lay_anh_dai_dien(ma: str) -> dict | None:
+    if not co_db():
+        return None
+    with pool().connection() as conn:
+        return conn.execute(
+            "SELECT kieu, du_lieu FROM anh_dai_dien WHERE id = %s", (ma,)
+        ).fetchone()
+
+
+def them_lich_su_chat(ten_dang_nhap: str, dia_phuong: str, cau_hoi: str, tra_loi: str) -> bool:
+    """Ghi một lượt hỏi–đáp. False nếu trùng một lượt y hệt trong 24 giờ qua.
+
+    Vì sao cần chặn trùng: khung chat của nền tảng có thể dựng lại các tin cũ
+    (tải lại trang, quay lại tab), và trình duyệt sẽ tưởng đó là lượt mới.
+    """
+    with pool().connection() as conn:
+        kq = conn.execute(
+            """
+            INSERT INTO lich_su_chat (ten_dang_nhap, dia_phuong, cau_hoi, tra_loi)
+            SELECT %s, %s, %s, %s
+             WHERE NOT EXISTS (
+                SELECT 1 FROM lich_su_chat
+                 WHERE ten_dang_nhap = %s AND cau_hoi = %s AND tra_loi = %s
+                   AND tao_luc > now() - interval '24 hours'
+             )
+            RETURNING id
+            """,
+            (ten_dang_nhap, dia_phuong, cau_hoi, tra_loi, ten_dang_nhap, cau_hoi, tra_loi),
+        ).fetchone()
+    return kq is not None
+
+
+def them_lich_su_vr(ten_dang_nhap: str, tour: str, diem: str, ten_tour: str, ten_diem: str) -> bool:
+    """Ghi một lần xem. Bỏ qua nếu vừa xem đúng điểm đó trong 10 phút."""
+    with pool().connection() as conn:
+        kq = conn.execute(
+            """
+            INSERT INTO lich_su_vr (ten_dang_nhap, tour, diem, ten_tour, ten_diem)
+            SELECT %s, %s, %s, %s, %s
+             WHERE NOT EXISTS (
+                SELECT 1 FROM lich_su_vr
+                 WHERE ten_dang_nhap = %s AND tour = %s AND diem = %s
+                   AND tao_luc > now() - interval '10 minutes'
+             )
+            RETURNING id
+            """,
+            (ten_dang_nhap, tour, diem, ten_tour, ten_diem, ten_dang_nhap, tour, diem),
+        ).fetchone()
+    return kq is not None
+
+
+def _trang_lich_su(bang: str, cot: str, ten_dang_nhap: str, truoc: int | None, gioi_han: int) -> list[dict]:
+    """Phân trang theo id giảm dần ("cũ hơn mục id X"). Tên bảng/cột là hằng
+    số viết trong mã, không bao giờ đến từ người dùng."""
+    with pool().connection() as conn:
+        return conn.execute(
+            f"""
+            SELECT id, {cot}, tao_luc FROM {bang}
+             WHERE ten_dang_nhap = %s AND (%s::bigint IS NULL OR id < %s)
+             ORDER BY id DESC
+             LIMIT %s
+            """,
+            (ten_dang_nhap, truoc, truoc, gioi_han),
+        ).fetchall()
+
+
+def lich_su_chat(ten_dang_nhap: str, truoc: int | None = None, gioi_han: int = 30) -> list[dict]:
+    return _trang_lich_su("lich_su_chat", "dia_phuong, cau_hoi, tra_loi", ten_dang_nhap, truoc, gioi_han)
+
+
+def lich_su_vr(ten_dang_nhap: str, truoc: int | None = None, gioi_han: int = 30) -> list[dict]:
+    return _trang_lich_su("lich_su_vr", "tour, diem, ten_tour, ten_diem", ten_dang_nhap, truoc, gioi_han)
+
+
+def danh_sach_tai_khoan(tim: str = "", gioi_han: int = 50, bo_qua: int = 0) -> tuple[list[dict], int]:
+    """Danh sách cho trang quản trị, kèm số lượt hỏi AI và số lần xem VR360.
+
+    Tìm theo tên đăng nhập, họ tên, email, số điện thoại (không phân biệt hoa
+    thường). Ký tự % và _ trong ô tìm được thoát để không thành ký tự đại diện.
+    """
+    mau = "%" + tim.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    dieu_kien = """
+        (%(tim)s = '' OR n.ten_dang_nhap ILIKE %(mau)s OR n.ho_ten ILIKE %(mau)s
+         OR n.email ILIKE %(mau)s OR n.so_dien_thoai ILIKE %(mau)s)
+    """
+    with pool().connection() as conn:
+        tong = conn.execute(
+            f"SELECT count(*) AS n FROM nguoi_dung n WHERE {dieu_kien}",
+            {"tim": tim, "mau": mau},
+        ).fetchone()["n"]
+        hang = conn.execute(
+            f"""
+            SELECT n.ten_dang_nhap, n.vai_tro, n.ho_ten, n.email, n.google_sub,
+                   n.so_dien_thoai, n.noi_song, n.anh_google, n.anh_dai_dien,
+                   n.bi_khoa, n.tao_luc, n.dang_nhap_luc, n.mat_khau_hash,
+                   (SELECT count(*) FROM lich_su_chat c WHERE c.ten_dang_nhap = n.ten_dang_nhap) AS so_cau_hoi,
+                   (SELECT count(*) FROM lich_su_vr v WHERE v.ten_dang_nhap = n.ten_dang_nhap) AS so_luot_vr
+              FROM nguoi_dung n
+             WHERE {dieu_kien}
+             ORDER BY n.tao_luc DESC
+             LIMIT %(gioi_han)s OFFSET %(bo_qua)s
+            """,
+            {"tim": tim, "mau": mau, "gioi_han": gioi_han, "bo_qua": bo_qua},
+        ).fetchall()
+    return hang, tong
+
+
+def dem_lich_su(ten_dang_nhap: str) -> dict:
+    with pool().connection() as conn:
+        return conn.execute(
+            """
+            SELECT (SELECT count(*) FROM lich_su_chat WHERE ten_dang_nhap = %s) AS so_cau_hoi,
+                   (SELECT count(*) FROM lich_su_vr WHERE ten_dang_nhap = %s) AS so_luot_vr
+            """,
+            (ten_dang_nhap, ten_dang_nhap),
+        ).fetchone()
+
+
+def dat_khoa(ten_dang_nhap: str, bi_khoa: bool) -> bool:
+    """Khoá / mở khoá. CHỈ tác động lên thành viên — tài khoản quản trị không
+    bao giờ bị khoá qua đường này (khoá nhầm là tự nhốt mình ngoài /admin)."""
+    with pool().connection() as conn:
+        kq = conn.execute(
+            "UPDATE nguoi_dung SET bi_khoa = %s WHERE ten_dang_nhap = %s AND vai_tro = 'thanh_vien' RETURNING 1",
+            (bi_khoa, ten_dang_nhap),
+        ).fetchone()
+    return kq is not None
+
+
+def xoa_tai_khoan(ten_dang_nhap: str) -> bool:
+    """Xoá hẳn một THÀNH VIÊN. Ảnh đại diện, lịch sử chat, lịch sử VR360 xoá
+    theo (ON DELETE CASCADE); tư liệu đã gửi thì giữ, chỉ bỏ tên người gửi."""
+    with pool().connection() as conn:
+        kq = conn.execute(
+            "DELETE FROM nguoi_dung WHERE ten_dang_nhap = %s AND vai_tro = 'thanh_vien' RETURNING 1",
+            (ten_dang_nhap,),
         ).fetchone()
     return kq is not None
 

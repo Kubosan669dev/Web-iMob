@@ -37,6 +37,7 @@ const Vr360Page = lazy(() => import("./pages/Vr360Page.jsx"));
 const TourVr360Page = lazy(() => import("./pages/TourVr360Page.jsx"));
 // Đăng nhập / đăng ký người dùng website (làm lại 18/11/2026).
 const TaiKhoanPage = lazy(() => import("./pages/TaiKhoanPage.jsx"));
+const TrangCaNhanPage = lazy(() => import("./pages/TrangCaNhanPage.jsx"));
 
 // Tin tức: MỘT trang cho cả "Tin công ty" và "Câu chuyện khách hàng" (gộp
 // 16/11/2026, xem pages/TinTucPage.jsx). Nội dung trong bảng bai_viet, soạn ở
@@ -102,6 +103,8 @@ export default function App() {
                   <Route path="/robot" element={<RobotPage />} />
                   <Route path="/vr360" element={<Vr360Page />} />
                   <Route path="/tour-360" element={<TourVr360Page />} />
+                  {/* Trang cá nhân (09/12/2026) — trong Layout để giữ thanh menu. */}
+                  <Route path="/tai-khoan" element={<TrangCaNhanPage />} />
                   {/* Chuỗi "cau_chuyen"/"tin_cong_ty" viết thẳng ở đây thay
                       vì import hằng số từ services/baiVietService.js: import
                       sẽ kéo cả module dịch vụ vào bundle chính, trong khi hai
@@ -133,7 +136,6 @@ export default function App() {
                     tên tài khoản và nút đăng xuất). */}
                 <Route path="/dang-nhap" element={<TaiKhoanPage che="dang-nhap" />} />
                 <Route path="/dang-ky" element={<TaiKhoanPage che="dang-ky" />} />
-                <Route path="/tai-khoan" element={<Navigate to="/dang-nhap" replace />} />
 
                 {/* Style-guide nội bộ — không Navbar/Footer */}
                 <Route path="/ui-kit" element={<UiKitPage />} />

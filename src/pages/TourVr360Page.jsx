@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Building2,
@@ -18,6 +18,8 @@ import {
   Utensils,
 } from "lucide-react";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
+import useTaiKhoan from "../hooks/useTaiKhoan.js";
+import { ghiLichSuVr } from "../services/taiKhoanService.js";
 import duLieu from "../data/tourVr360.json";
 
 // ============================================================
@@ -112,7 +114,12 @@ export default function TourVr360Page() {
 
   // `chon` nhớ theo từng tour: chuyển tour qua lại không mất điểm đang xem.
   const [chonTheoTour, setChonTheoTour] = useState({});
-  const chon = chonTheoTour[tour.khoa] ?? diemMacDinh(tour);
+  // ?diem=... (09/12/2026): mở thẳng một điểm — trang cá nhân dùng cho nút
+  // "Xem lại" trong lịch sử VR360. Mã lạ thì bỏ qua, về điểm mặc định.
+  const diemTuLink = thamSo.get("diem");
+  const chon =
+    chonTheoTour[tour.khoa] ??
+    (DIEM.some((d) => d.id === diemTuLink) ? diemTuLink : diemMacDinh(tour));
   const setChon = (id) => setChonTheoTour((c) => ({ ...c, [tour.khoa]: id }));
   const [tu, setTu] = useState("");
   const [moCot, setMoCot] = useState(true);
@@ -122,6 +129,20 @@ export default function TourVr360Page() {
     const q = boDau(tu.trim());
     return q ? DIEM.filter((d) => boDau(d.ten).includes(q)) : DIEM;
   }, [tu, DIEM]);
+
+  // Ghi lịch sử VR360 cho người đã đăng nhập. Chỉ ghi khi ở lại điểm đó ít
+  // nhất 3 giây: bấm lướt qua danh sách không tính là "đã xem". Máy chủ còn bỏ
+  // qua nếu đúng điểm đó vừa ghi trong 10 phút.
+  const nguoi = useTaiKhoan();
+  const daDangNhap = Boolean(nguoi);
+  useEffect(() => {
+    if (!daDangNhap) return undefined;
+    const hen = setTimeout(
+      () => ghiLichSuVr({ tour: tour.khoa, diem: diem.id, tenTour: tour.ten, tenDiem: diem.ten }),
+      3000,
+    );
+    return () => clearTimeout(hen);
+  }, [daDangNhap, tour.khoa, tour.ten, diem.id, diem.ten]);
 
   const doiTour = (khoa) => {
     setTu("");

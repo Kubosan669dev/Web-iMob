@@ -16,6 +16,7 @@ import KhungChatCaTrang from "../sections/hoi-dap/KhungChatCaTrang.jsx";
 import CanDangNhap from "../sections/hoi-dap/CanDangNhap.jsx";
 import useTaiKhoan from "../hooks/useTaiKhoan.js";
 import { guiCauHoi } from "../components/chatbot/botNenTang.js";
+import { layHoSo } from "../services/taiKhoanService.js";
 import { VAI_TRO, ghepVung } from "../utils/hoiDap.js";
 import { layThoiTiet } from "../services/thoiTietService.js";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
@@ -210,6 +211,13 @@ export default function HoiDapPage() {
   const [ttLuu, setTtLuu] = useState({ khoa: null, kq: undefined });
   const tt = ttLuu.khoa === d.khoa ? ttLuu.kq : undefined;
   const nguoi = useTaiKhoan();
+  // Vé trong máy chỉ chứng minh "đã từng đăng nhập". Hỏi máy chủ một lần: bị
+  // khoá / bị xoá / vé chết thì layHoSo tự đăng xuất, trang chuyển sang khung
+  // "Bạn phải đăng nhập" ngay thay vì để khung chat mở cho người đã bị khoá.
+  const conVe = Boolean(nguoi);
+  useEffect(() => {
+    if (conVe) layHoSo().catch(() => {});
+  }, [conVe]);
 
   useDocumentTitle(`Hỏi đáp AI về ${d.ten} | iMob`);
 

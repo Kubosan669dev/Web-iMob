@@ -23,6 +23,7 @@ import {
   RotateCcw,
   Save,
   Sparkles,
+  Users,
 } from "lucide-react";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
 import useTuDongDangXuat from "../hooks/useTuDongDangXuat.js";
@@ -35,6 +36,7 @@ import { MAC_DINH } from "../context/NoiDungContext.jsx";
 import { BANG_MAU } from "../data/bangMau.js";
 import MucBaiViet from "../components/admin/MucBaiViet.jsx";
 import MucTuLieu from "../components/admin/MucTuLieu.jsx";
+import MucTaiKhoan from "../components/admin/MucTaiKhoan.jsx";
 import MucSanPham from "../components/admin/MucSanPham.jsx";
 import MucTongQuan from "../components/admin/MucTongQuan.jsx";
 
@@ -97,6 +99,8 @@ const MUC_KHAC = [
   // khoa: null — tu lieu co bang rieng (tu_lieu), muc nay tu luu lay.
   { id: "tu-lieu", nhan: "Tư liệu", khoa: null, icon: Lightbulb },
   { id: "tin-nhan", nhan: "Tin nhắn", khoa: null, icon: Inbox },
+  // khoa: null — tài khoản có bảng riêng (nguoi_dung), mục này tự lưu lấy.
+  { id: "tai-khoan", nhan: "Tài khoản", khoa: null, icon: Users },
   { id: "giao-dien", nhan: "Giao diện", khoa: "giaoDien", icon: Palette, neo: "/" },
   { id: "phap-ly", nhan: "Trang pháp lý", khoa: "legalPages", icon: FileText, neo: "/privacy-policy" },
 ];
@@ -1222,6 +1226,13 @@ export default function AdminPage() {
             </Khung>
           ) : muc === "tin-nhan" ? (
             <MucTinNhan />
+          ) : muc === "tai-khoan" ? (
+            <Khung>
+              <TieuDeMuc ghiChu="Thành viên website: thông tin, khoá, mật khẩu, lịch sử hỏi AI và VR360">
+                Tài khoản
+              </TieuDeMuc>
+              <MucTaiKhoan />
+            </Khung>
           ) : dangTai ? (
             <p className="flex items-center gap-2 py-10 text-sm text-ink-soft">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

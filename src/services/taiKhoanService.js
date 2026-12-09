@@ -80,6 +80,7 @@ function luuVe(du) {
     ten: du.ten_dang_nhap,
     hoTen: du.ho_ten || "",
     vai: du.vai_tro,
+    anh: du.anh || "",
     hetHan: Date.now() + (du.het_han_sau || 0) * 1000,
   };
   ghi(nguoi);
@@ -116,4 +117,118 @@ export async function dangNhapGoogle(credential) {
 export function tenGoi(nguoi) {
   const hoTen = (nguoi?.hoTen || "").trim();
   return hoTen ? hoTen.split(/\s+/).pop() : nguoi?.ten || "";
+}
+
+// ============================================================
+// Trang cá nhân (09/12/2026) — các lời gọi CẦN VÉ.
+//
+// Máy chủ trả 401 (vé hết hạn / tài khoản đã bị xoá) hoặc 403 (bị quản trị
+// khoá) -> đăng xuất NGAY ở máy này. Không làm vậy thì menu vẫn hiện "Nam"
+// trong khi mọi thứ bấm vào đều báo lỗi, người dùng không hiểu chuyện gì.
+// ============================================================
+
+// Ảnh tự tải lên trả về đường dẫn tương đối (/api/anh-dai-dien/...), ảnh Google
+// là địa chỉ đầy đủ. Hàm này cho ra địa chỉ dùng được trong <img>.
+export function duongDanAnh(anh) {
+  if (!anh) return "";
+  return anh.startsWith("/") ? `${API_BASE_URL}${anh}` : anh;
+}
+
+// Sửa vài trường của người đang đăng nhập trong máy (vd vừa đổi tên, đổi ảnh)
+// để menu cập nhật ngay, khỏi phải đăng nhập lại.
+export function capNhatNguoi(phan) {
+  const cu = nguoiDangDangNhap();
+  if (cu) ghi({ ...cu, ...phan });
+}
+
+export async function goiCoVe(duongDan, { method = "GET", than, form, keepalive = false } = {}) {
+  const nguoi = nguoiDangDangNhap();
+  if (!nguoi) {
+    const loi = new Error("Bạn cần đăng nhập.");
+    loi.ma = 401;
+    throw loi;
+  }
+  const headers = { Authorization: `Bearer ${nguoi.ve}` };
+  if (than !== undefined) headers["Content-Type"] = "application/json";
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}${duongDan}`, {
+      method,
+      headers,
+      keepalive,
+      body: form ?? (than === undefined ? undefined : JSON.stringify(than)),
+    });
+  } catch {
+    throw new Error("Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.");
+  }
+  if (res.status === 204) return null;
+  const du = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const loi = new Error(
+      typeof du.detail === "string"
+        ? du.detail
+        : res.status === 401
+          ? "Phiên đăng nhập đã hết hạn. Bạn đăng nhập lại nhé."
+          : "Máy chủ đang bận, bạn thử lại sau ít phút.",
+    );
+    loi.ma = res.status;
+    if (res.status === 401 || res.status === 403) dangXuat();
+    throw loi;
+  }
+  return du;
+}
+
+export const layHoSo = () => goiCoVe("/api/toi");
+
+export async function suaHoSo({ hoTen, soDienThoai, noiSong }) {
+  const hs = await goiCoVe("/api/toi", {
+    method: "PUT",
+    than: { ho_ten: hoTen, so_dien_thoai: soDienThoai, noi_song: noiSong },
+  });
+  capNhatNguoi({ hoTen: hs.ho_ten || "", anh: hs.anh || "" });
+  return hs;
+}
+
+export async function doiAnhDaiDien(blob) {
+  const form = new FormData();
+  form.append("file", blob, "anh-dai-dien.webp");
+  const hs = await goiCoVe("/api/toi/anh-dai-dien", { method: "POST", form });
+  capNhatNguoi({ anh: hs.anh || "" });
+  return hs;
+}
+
+export async function boAnhDaiDien() {
+  const hs = await goiCoVe("/api/toi/anh-dai-dien", { method: "DELETE" });
+  capNhatNguoi({ anh: hs.anh || "" });
+  return hs;
+}
+
+export const doiMatKhau = (matKhauCu, matKhauMoi) =>
+  goiCoVe("/api/toi/mat-khau", {
+    method: "PUT",
+    than: { mat_khau_cu: matKhauCu, mat_khau_moi: matKhauMoi },
+  });
+
+const thamSoTrang = (truoc) => (truoc ? `?truoc=${truoc}` : "");
+export const layLichSuChat = (truoc) => goiCoVe(`/api/toi/lich-su-chat${thamSoTrang(truoc)}`);
+export const layLichSuVr = (truoc) => goiCoVe(`/api/toi/lich-su-vr${thamSoTrang(truoc)}`);
+
+// Ghi lịch sử: lỗi thì nuốt im lặng — không bao giờ để việc ghi lịch sử làm
+// phiền người đang chat hay đang xem tour. keepalive để lượt cuối vẫn gửi
+// được khi người dùng đóng tab ngay sau câu trả lời.
+export function ghiLichSuChat({ diaPhuong, cauHoi, traLoi }) {
+  return goiCoVe("/api/toi/lich-su-chat", {
+    method: "POST",
+    // Trình duyệt giới hạn keepalive ở 64KB; câu trả lời rất dài thì gửi thường.
+    keepalive: cauHoi.length + traLoi.length < 15000,
+    than: { dia_phuong: diaPhuong || "", cau_hoi: cauHoi, tra_loi: traLoi },
+  }).catch(() => {});
+}
+
+export function ghiLichSuVr({ tour, diem, tenTour, tenDiem }) {
+  return goiCoVe("/api/toi/lich-su-vr", {
+    method: "POST",
+    keepalive: true,
+    than: { tour, diem, ten_tour: tenTour || "", ten_diem: tenDiem || "" },
+  }).catch(() => {});
 }

@@ -144,7 +144,10 @@ class YeuCauDoiMatKhau(BaseModel):
 
 
 class YeuCauSuaHoSo(BaseModel):
+    # Gửi đủ cả ba ô mỗi lần lưu: máy chủ GHI ĐÈ, ô trống nghĩa là xoá.
     ho_ten: str = ""
+    so_dien_thoai: str = ""
+    noi_song: str = ""
 
 
 class HoSo(BaseModel):
@@ -155,6 +158,14 @@ class HoSo(BaseModel):
     dang_nhap_luc: str | None = None
     # Chỉ có ở tài khoản tạo bằng Google (api_google.py).
     email: str | None = None
+    # Trang cá nhân (09/12/2026, api_ca_nhan.py).
+    so_dien_thoai: str | None = None
+    noi_song: str | None = None
+    anh: str | None = None            # đường dẫn ảnh đại diện (tự tải hoặc Google)
+    cach_dang_nhap: str = "mat_khau"  # "mat_khau" | "google"
+    bi_khoa: bool = False
+    so_cau_hoi: int = 0               # chỉ GET /api/toi điền
+    so_luot_vr: int = 0
 
 
 class KetQuaDangKy(BaseModel):
@@ -181,6 +192,64 @@ def _khong_con_tai_khoan() -> HTTPException:
     )
 
 
+# ============================================================
+# Số điện thoại và nơi sống (trang cá nhân, 09/12/2026)
+# ============================================================
+DAI_NOI_SONG_TOI_DA = 80
+
+
+def chuan_hoa_so_dien_thoai(tho: str) -> str:
+    """Bỏ khoảng trắng, chấm, gạch, ngoặc. '0912 345.678' -> '0912345678'."""
+    return re.sub(r"[\s.\-()]", "", tho or "")
+
+
+def kiem_so_dien_thoai(so: str) -> str | None:
+    """Câu lỗi, hoặc None nếu dùng được. Trống là được (không bắt buộc).
+
+    Nhận số Việt Nam dạng 0xxxxxxxxx hoặc +84xxxxxxxxx (9–10 chữ số sau đầu số).
+    Không cố kiểm từng nhà mạng: đầu số đổi liên tục, kiểm chặt là chặn oan.
+    """
+    if not so:
+        return None
+    if not re.fullmatch(r"(\+?84|0)\d{9,10}", so):
+        return "Số điện thoại chưa đúng. Ví dụ: 0912345678 hoặc +84912345678."
+    return None
+
+
+def don_noi_song(tho: str) -> str:
+    """Cùng cách làm sạch như họ tên, nhưng cho dài tới 80 ký tự (tên xã/phường
+    kèm huyện, tỉnh dài hơn một cái tên người)."""
+    sach = "".join(" " if unicodedata.category(c)[0] == "C" else c for c in (tho or ""))
+    return " ".join(sach.split())[:DAI_NOI_SONG_TOI_DA]
+
+
+def duong_dan_anh(nguoi: dict) -> str | None:
+    """Ảnh tự tải lên được ưu tiên; không có thì ảnh Google; không nữa thì None
+    (giao diện hiện chữ cái đầu)."""
+    if nguoi.get("anh_dai_dien"):
+        return f"/api/anh-dai-dien/{nguoi['anh_dai_dien']}"
+    return nguoi.get("anh_google") or None
+
+
+def cach_dang_nhap(nguoi: dict) -> str:
+    return "google" if nguoi.get("google_sub") else "mat_khau"
+
+
+def tai_khoan_con_dung(ten: str) -> dict:
+    """Lấy tài khoản của người cầm vé, hoặc chặn: 401 nếu đã bị xoá, 403 nếu
+    đang bị khoá. Vé chỉ chứng minh 'đã từng đăng nhập' — khoá hay xoá xảy ra
+    SAU lúc phát vé thì chỉ có tra database mới biết."""
+    nguoi = db.lay_nguoi_dung(ten)
+    if nguoi is None:
+        raise _khong_con_tai_khoan()
+    if nguoi.get("bi_khoa"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản này đang bị khoá. Bạn liên hệ iMob để biết thêm.",
+        )
+    return nguoi
+
+
 def _ra_ho_so(nguoi: dict) -> dict:
     def gio(khoa):
         moc = nguoi.get(khoa)
@@ -193,6 +262,11 @@ def _ra_ho_so(nguoi: dict) -> dict:
         "tao_luc": gio("tao_luc"),
         "dang_nhap_luc": gio("dang_nhap_luc"),
         "email": nguoi.get("email"),
+        "so_dien_thoai": nguoi.get("so_dien_thoai"),
+        "noi_song": nguoi.get("noi_song"),
+        "anh": duong_dan_anh(nguoi),
+        "cach_dang_nhap": cach_dang_nhap(nguoi),
+        "bi_khoa": bool(nguoi.get("bi_khoa")),
     }
 
 
@@ -254,18 +328,27 @@ def dang_ky(yeu_cau: YeuCauDangKy, request: Request):
 @router.get("/api/toi", response_model=HoSo)
 def ho_so_cua_toi(ten: str = Depends(auth.yeu_cau_dang_nhap)):
     _can_db()
-    nguoi = db.lay_nguoi_dung(ten)
-    if nguoi is None:
-        raise _khong_con_tai_khoan()
-    return _ra_ho_so(nguoi)
+    return {**_ra_ho_so(tai_khoan_con_dung(ten)), **db.dem_lich_su(ten)}
 
 
 @router.put("/api/toi", response_model=HoSo)
 def sua_ho_so(yeu_cau: YeuCauSuaHoSo, ten: str = Depends(auth.yeu_cau_dang_nhap)):
     _can_db()
-    if not db.doi_ho_ten(ten, don_ho_ten(yeu_cau.ho_ten)):
+    tai_khoan_con_dung(ten)
+    return _ra_ho_so(ghi_ho_so(ten, yeu_cau))
+
+
+def ghi_ho_so(ten: str, yeu_cau: YeuCauSuaHoSo) -> dict:
+    """Kiểm rồi ghi ba ô hồ sơ. Dùng chung cho thành viên tự sửa và quản trị
+    sửa hộ (api_ca_nhan.py), để hai nơi không bao giờ lệch luật với nhau."""
+    so = chuan_hoa_so_dien_thoai(yeu_cau.so_dien_thoai)
+    loi = kiem_so_dien_thoai(so)
+    if loi:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=loi)
+    nguoi = db.sua_ho_so(ten, don_ho_ten(yeu_cau.ho_ten), so, don_noi_song(yeu_cau.noi_song))
+    if nguoi is None:
         raise _khong_con_tai_khoan()
-    return _ra_ho_so(db.lay_nguoi_dung(ten))
+    return nguoi
 
 
 @router.put("/api/toi/mat-khau", status_code=204)
@@ -280,9 +363,7 @@ def doi_mat_khau(
     # thoải mái, mà dò trúng là đổi được luôn mật khẩu và chiếm hẳn tài khoản.
     auth.kiem_tra_bi_khoa(request)
 
-    nguoi = db.lay_nguoi_dung(ten)
-    if nguoi is None:
-        raise _khong_con_tai_khoan()
+    nguoi = tai_khoan_con_dung(ten)
 
     # Tài khoản tạo bằng Google không có mật khẩu. Không chặn ở đây thì người
     # ta gõ gì cũng nhận "Mật khẩu hiện tại không đúng" mà không hiểu vì sao.

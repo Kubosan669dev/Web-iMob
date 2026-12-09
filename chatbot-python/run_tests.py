@@ -24,6 +24,7 @@ from pathlib import Path
 os.environ["GEMINI_API_KEY"] = ""
 
 from api_bai_viet import LOAI_HOP_LE, tao_duong_dan  # noqa: E402
+import api_ca_nhan as cn  # noqa: E402
 import api_google as gg  # noqa: E402
 import api_thanh_vien as tv  # noqa: E402
 import api_tu_lieu as tl  # noqa: E402
@@ -519,6 +520,51 @@ def kiem_google():
     return kq
 
 
+# ============================================================
+# Trang ca nhan + quan ly tai khoan (09/12/2026)
+# ============================================================
+def kiem_ca_nhan():
+    kq = []
+    for so, dung in [("0912345678", True), ("+84912345678", True), ("84912345678", True),
+                     ("", True), ("091234567", False), ("0912345678901", False),
+                     ("abc0912345678", False), ("1912345678", False)]:
+        kq.append((f"so dien thoai {so!r} -> {'nhan' if dung else 'chan'}",
+                   (tv.kiem_so_dien_thoai(so) is None) == dung))
+    kq.append(("chuan hoa so bo khoang trang, cham, gach",
+               tv.chuan_hoa_so_dien_thoai("0912 345.678-9") == "09123456789"))
+    kq.append(("noi song cat 80 ky tu", len(tv.don_noi_song("x" * 300)) == tv.DAI_NOI_SONG_TOI_DA))
+
+    for url, dung in [("https://lh3.googleusercontent.com/a/ACg8ocJ=s96-c", True),
+                      ("http://lh3.googleusercontent.com/a/x", False),
+                      ("https://evil.com/lh3.googleusercontent.com/a", False),
+                      ("https://lh3.googleusercontent.com.evil.com/a", False),
+                      ("javascript:alert(1)", False)]:
+        kq.append((f"anh google {url[:40]!r} -> {'nhan' if dung else 'chan'}",
+                   bool(gg.MAU_ANH_GOOGLE.match(url)) == dung))
+
+    nguoi = {"ten_dang_nhap": "nam", "vai_tro": "thanh_vien", "mat_khau_hash": "$2b$xx",
+             "google_sub": "sub-bi-mat", "anh_dai_dien": "abc",
+             "anh_google": "https://lh3.googleusercontent.com/a"}
+    ra = cn._ra_tai_khoan(nguoi)
+    kq.append(("quan tri khong bao gio thay mat_khau_hash",
+               "mat_khau_hash" not in ra and "$2b$xx" not in str(ra)))
+    kq.append(("quan tri khong thay google_sub", "google_sub" not in ra and "sub-bi-mat" not in str(ra)))
+    kq.append(("anh tu tai len uu tien hon anh google", ra["anh"] == "/api/anh-dai-dien/abc"))
+    kq.append(("co google_sub -> cach dang nhap google", ra["cach_dang_nhap"] == "google"))
+
+    for k, dung in [("yen-tu", True), ("quang_tan", True), ("Yen-Tu", False), ("../x", False), ("", False)]:
+        kq.append((f"khoa {k!r} -> {'nhan' if dung else 'chan'}", bool(cn.MAU_KHOA.match(k)) == dung))
+    kq.append(("don chu giu xuong dong, bo ky tu dieu khien",
+               cn._don_chu("a\nb\x00c\x1b", 100) == "a\nbc"))
+
+    cn._dem_ghi.clear()
+    luot = [cn._con_luot("thu", "chat", 3) for _ in range(5)]
+    kq.append(("gioi han luot ghi moi gio", luot == [True, True, True, False, False]))
+    kq.append(("gioi han tinh rieng tung loai", cn._con_luot("thu", "vr", 3)))
+    cn._dem_ghi.clear()
+    return kq
+
+
 def main():
     kt = KienThuc.tu_file(FILE_THAT if FILE_THAT.exists() else FILE_MAU)
     tests = kt.data.get("test_cases", [])
@@ -614,6 +660,19 @@ def main():
     print()
     print("[google] Kiem ve Google va ten sinh tu email")
     phep = kiem_google()
+    so_loi = 0
+    for ten, ok in phep:
+        tong += 1
+        dat += 1 if ok else 0
+        if not ok:
+            so_loi += 1
+            print(f"      FAIL - {ten}")
+    print(f"      {len(phep)} phep kiem"
+          f"{'' if so_loi == 0 else f' - {so_loi} loi'}")
+
+    print()
+    print("[ca-nhan] So dien thoai, anh, quyen quan tri, gioi han ghi")
+    phep = kiem_ca_nhan()
     so_loi = 0
     for ten, ok in phep:
         tong += 1

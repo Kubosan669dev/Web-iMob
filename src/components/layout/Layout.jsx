@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Navbar from "./Navbar.jsx";
 import Footer from "./Footer.jsx";
 import ChatbotNenTang from "../chatbot/ChatbotNenTang.jsx";
+import GhiLichSuChat from "../chatbot/GhiLichSuChat.jsx";
 import NutHoiAI from "../chatbot/NutHoiAI.jsx";
 import useTaiKhoan from "../../hooks/useTaiKhoan.js";
 import { onOpenChat } from "../../utils/chatBus.js";
@@ -45,7 +46,12 @@ export default function Layout() {
         <Outlet />
       </main>
       <Footer />
-      {oTrangChat && nguoi && <ChatbotNenTang />}
+      {oTrangChat && nguoi && (
+        <>
+          <ChatbotNenTang />
+          <GhiLichSuChat />
+        </>
+      )}
       {!anNut && <NutHoiAI />}
     </>
   );
