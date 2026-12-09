@@ -19,7 +19,10 @@ uvicorn>=0.24,<1
 #   [binary] = kèm sẵn bản biên dịch, khỏi phải cài trình biên dịch C
 #   [pool]   = giữ sẵn vài kết nối dùng lại, khỏi mở/đóng liên tục
 psycopg[binary,pool]>=3.1,<4
-PyJWT>=2.8,<3      # tạo/kiểm "vé" đăng nhập
+PyJWT[crypto]>=2.8,<3   # tạo/kiểm "vé" đăng nhập
+# [crypto] kéo theo thư viện cryptography: cần để kiểm chữ ký RSA trên vé của
+# Google (api_google.py). Vé của mình ký HS256 thì không cần, nhưng thiếu nó
+# thì đăng nhập Google báo lỗi ngay lúc chạy chứ không phải lúc cài.
 bcrypt>=4.1,<6     # băm mật khẩu
 
 # Nhận file tải lên (api_anh.py). FastAPI bắt buộc phải có thư viện này mới

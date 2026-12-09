@@ -24,6 +24,7 @@ from pathlib import Path
 os.environ["GEMINI_API_KEY"] = ""
 
 from api_bai_viet import LOAI_HOP_LE, tao_duong_dan  # noqa: E402
+import api_google as gg  # noqa: E402
 import api_thanh_vien as tv  # noqa: E402
 import api_tu_lieu as tl  # noqa: E402
 import auth  # noqa: E402
@@ -437,6 +438,87 @@ def kiem_dang_ky_dia_phuong():
     return kq
 
 
+# ============================================================
+# Dang nhap Google (09/12/2026)
+# ============================================================
+def kiem_google():
+    """Ky token bang khoa RSA tu sinh roi dua qua kiem_ve_google.
+
+    Khong goi mang: lay_khoa tra thang khoa cong khai cua minh. Nhu vay kiem
+    duoc dung phan QUAN TRONG — token sai cho nao thi phai bi tu choi.
+    """
+    import time as _t
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    khoa = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    khoa_la = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    cong_khai = khoa.public_key()
+
+    def ve(khoa_ky=khoa, alg="RS256", **sua):
+        bay_gio = int(_t.time())
+        du = {
+            "iss": "https://accounts.google.com", "aud": gg.GOOGLE_CLIENT_ID,
+            "sub": "1234567890", "email": "Nam.Tran@gmail.com",
+            "email_verified": True, "name": "Trần Văn Nam",
+            "iat": bay_gio, "exp": bay_gio + 3600,
+        }
+        du.update(sua)
+        du = {k: v for k, v in du.items() if v is not None}
+        return jwt.encode(du, khoa_ky, algorithm=alg)
+
+    def nhan(token):
+        try:
+            return gg.kiem_ve_google(token, lay_khoa=lambda _: cong_khai)
+        except gg.LoiVeGoogle:
+            return None
+
+    kq = []
+    tot = nhan(ve())
+    kq.append(("token dung duoc nhan", tot is not None))
+    kq.append(("email ha chu thuong", bool(tot) and tot["email"] == "nam.tran@gmail.com"))
+    kq.append(("lay dung sub va ten", bool(tot) and tot["sub"] == "1234567890"
+               and tot["ten"] == "Trần Văn Nam"))
+    kq.append(("iss khong co https cung nhan", nhan(ve(iss="accounts.google.com")) is not None))
+
+    kq.append(("ky bang khoa la bi chan", nhan(ve(khoa_ky=khoa_la)) is None))
+    kq.append(("cap cho ung dung khac (aud) bi chan", nhan(ve(aud="khac.apps.googleusercontent.com")) is None))
+    kq.append(("iss la bi chan", nhan(ve(iss="https://ke-gian.example")) is None))
+    kq.append(("het han bi chan", nhan(ve(exp=int(_t.time()) - 3600, iat=int(_t.time()) - 7200)) is None))
+    kq.append(("email chua xac minh bi chan", nhan(ve(email_verified=False)) is None))
+    kq.append(("email_verified dang chuoi 'true' bi chan", nhan(ve(email_verified="true")) is None))
+    kq.append(("thieu email bi chan", nhan(ve(email=None)) is None))
+    kq.append(("thieu sub bi chan", nhan(ve(sub=None)) is None))
+    # Doi alg sang HS256 va ky bang chinh khoa cong khai: kieu tan cong kinh dien.
+    kq.append(("token HS256 bi chan", nhan(jwt.encode(
+        {"sub": "1", "aud": gg.GOOGLE_CLIENT_ID}, "bi-mat", algorithm="HS256")) is None))
+    kq.append(("chuoi rac bi chan", nhan("khong-phai-token") is None))
+    kq.append(("token qua dai bi chan", nhan("a" * 5000) is None))
+
+    # --- Ten dang nhap sinh tu email ---
+    for email, mong in [
+        ("Nam.Tran@gmail.com", "nam.tran"),
+        ("nam.tran+imob@gmail.com", "nam.tran"),
+        ("admin@imob.vn", "thanhvien"),          # ten giu cho
+        ("hotro@congty.vn", "thanhvien"),
+        ("ab@x.vn", "thanhvien"),                # qua ngan
+        ("_._abc@x.vn", "abc"),                  # bo ky tu dau khong hop le
+        ("một.hai@x.vn", "mt.hai"),
+        ("x" * 40 + "@x.vn", "x" * (tv.DAI_TEN_TOI_DA - 3)),
+    ]:
+        kq.append((f"ten tu {email[:30]!r} -> {mong!r}", gg.goc_ten_tu_email(email) == mong))
+    ten = list(gg.cac_ten_thu("x" * (tv.DAI_TEN_TOI_DA - 3)))
+    kq.append(("moi ten thu deu hop luat", all(tv.kiem_ten(t) is None for t in ten)))
+    kq.append(("ten thu khong trung nhau", len(set(ten)) == len(ten)))
+
+    # Tai khoan Google khong co mat khau: moi mat khau deu phai sai.
+    kq.append(("mat khau bat ky khong vao duoc tai khoan Google",
+               not auth.kiem_mat_khau("!google", db.MAT_KHAU_GOOGLE)
+               and not auth.kiem_mat_khau("", db.MAT_KHAU_GOOGLE)))
+    return kq
+
+
 def main():
     kt = KienThuc.tu_file(FILE_THAT if FILE_THAT.exists() else FILE_MAU)
     tests = kt.data.get("test_cases", [])
@@ -519,6 +601,19 @@ def main():
     print()
     print("[loi-422] Cau loi nhap lieu bang tieng Viet")
     phep = kiem_loi_nhap_lieu()
+    so_loi = 0
+    for ten, ok in phep:
+        tong += 1
+        dat += 1 if ok else 0
+        if not ok:
+            so_loi += 1
+            print(f"      FAIL - {ten}")
+    print(f"      {len(phep)} phep kiem"
+          f"{'' if so_loi == 0 else f' - {so_loi} loi'}")
+
+    print()
+    print("[google] Kiem ve Google va ten sinh tu email")
+    phep = kiem_google()
     so_loi = 0
     for ten, ok in phep:
         tong += 1

@@ -121,6 +121,17 @@ ALTER TABLE nguoi_dung
 ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS ho_ten TEXT;
 ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS dang_nhap_luc TIMESTAMPTZ;
 
+-- Đăng nhập bằng Google (09/12/2026, xem api_google.py).
+--   google_sub: mã định danh Google cấp cho từng tài khoản, KHÔNG BAO GIỜ đổi —
+--               kể cả khi người ta đổi địa chỉ email. Vì thế tra theo cột này
+--               chứ không tra theo email.
+--   email:      chỉ để hiển thị trong hồ sơ. Tài khoản đăng ký bằng mật khẩu để
+--               trống (trước giờ không hỏi email).
+-- Chỉ mục UNIQUE cho phép nhiều dòng NULL, nên tài khoản mật khẩu không vướng.
+ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS google_sub TEXT;
+ALTER TABLE nguoi_dung ADD COLUMN IF NOT EXISTS email TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS nguoi_dung_google_sub ON nguoi_dung (google_sub);
+
 -- Tra tài khoản KHÔNG PHÂN BIỆT HOA THƯỜNG (xem lay_nguoi_dung). Không có chỉ
 -- mục này thì mỗi lần đăng nhập Postgres phải quét cả bảng, vì LOWER() làm khóa
 -- chính thành vô dụng. Vài chục tài khoản thì không ai thấy, vài nghìn thì thấy.
@@ -462,7 +473,9 @@ def ghi_noi_dung(khoa: str, du_lieu, nguoi_sua: str) -> None:
 # ============================================================
 # Tài khoản
 # ============================================================
-COT_NGUOI_DUNG = "ten_dang_nhap, mat_khau_hash, vai_tro, ho_ten, dang_nhap_luc, tao_luc"
+COT_NGUOI_DUNG = (
+    "ten_dang_nhap, mat_khau_hash, vai_tro, ho_ten, dang_nhap_luc, tao_luc, email"
+)
 
 
 def lay_nguoi_dung(ten_dang_nhap: str) -> dict | None:
@@ -508,6 +521,48 @@ def them_thanh_vien(ten_dang_nhap: str, mat_khau_hash: str, ho_ten: str) -> dict
             RETURNING {COT_NGUOI_DUNG}
             """,
             (ten_dang_nhap, mat_khau_hash, ho_ten or None),
+        ).fetchone()
+
+
+def lay_nguoi_dung_google(google_sub: str) -> dict | None:
+    """Tra tài khoản đã gắn với một tài khoản Google (theo mã sub, không theo email)."""
+    if not co_db():
+        return None
+    with pool().connection() as conn:
+        return conn.execute(
+            f"SELECT {COT_NGUOI_DUNG} FROM nguoi_dung WHERE google_sub = %s",
+            (google_sub,),
+        ).fetchone()
+
+
+# Giá trị đặt vào mat_khau_hash cho tài khoản tạo bằng Google. KHÔNG phải chuỗi
+# băm bcrypt hợp lệ, nên auth.kiem_mat_khau luôn trả False với mọi mật khẩu:
+# tài khoản này chỉ vào được bằng nút Google, không có mật khẩu nào để dò.
+# (Cột NOT NULL nên không để trống được.)
+MAT_KHAU_GOOGLE = "!google"
+
+
+def them_thanh_vien_google(
+    ten_dang_nhap: str, ho_ten: str, google_sub: str, email: str
+) -> dict | None:
+    """Tạo thành viên đăng nhập bằng Google. None nếu vướng tên HOẶC vướng sub.
+
+    vai_tro viết cứng 'thanh_vien' — cùng lý do như them_thanh_vien.
+
+    ON CONFLICT DO NOTHING không ghi rõ cột: vướng khóa chính (tên đã có người)
+    hay vướng chỉ mục google_sub (người này bấm nút hai lần cùng lúc) đều trả
+    None. Nơi gọi tự tra lại theo sub để phân biệt hai trường hợp.
+    """
+    with pool().connection() as conn:
+        return conn.execute(
+            f"""
+            INSERT INTO nguoi_dung
+                (ten_dang_nhap, mat_khau_hash, vai_tro, ho_ten, google_sub, email)
+            VALUES (%s, %s, 'thanh_vien', %s, %s, %s)
+            ON CONFLICT DO NOTHING
+            RETURNING {COT_NGUOI_DUNG}
+            """,
+            (ten_dang_nhap, MAT_KHAU_GOOGLE, ho_ten or None, google_sub, email or None),
         ).fetchone()
 
 
