@@ -40,7 +40,7 @@ from pydantic import BaseModel
 
 import auth
 import db
-from api_thanh_vien import DAI_TEN_TOI_DA, don_ho_ten, kiem_ten
+from api_thanh_vien import DAI_TEN_TOI_DA, don_ho_ten, duong_dan_anh, kiem_ten
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["thanh-vien"])
@@ -53,6 +53,8 @@ GOOGLE_CLIENT_ID = os.getenv(
 # Google ghi iss theo MỘT TRONG HAI dạng này, tùy lúc. Tài liệu của Google nói rõ
 # phải nhận cả hai.
 ISS_HOP_LE = {"accounts.google.com", "https://accounts.google.com"}
+
+MAU_ANH_GOOGLE = re.compile(r"^https://lh\d\.googleusercontent\.com/[\w\-./=~%]+$")
 
 DIA_CHI_KHOA_GOOGLE = "https://www.googleapis.com/oauth2/v3/certs"
 
@@ -108,10 +110,15 @@ def kiem_ve_google(token: str, lay_khoa=_lay_khoa_that) -> dict:
     if du.get("email_verified") is not True or not du.get("email"):
         raise LoiVeGoogle("Email của tài khoản Google này chưa được xác minh.")
 
+    anh = str(du.get("picture") or "")
     return {
         "sub": str(du["sub"]),
         "email": str(du["email"]).strip().lower(),
         "ten": str(du.get("name") or ""),
+        # Chỉ nhận ảnh nằm trên máy chủ ảnh của Google. Địa chỉ này sẽ được
+        # đặt thẳng vào thẻ <img> cho người khác xem (trang quản trị), nên
+        # không để lọt một đường dẫn tùy ý nào.
+        "anh": anh if MAU_ANH_GOOGLE.match(anh) else "",
     }
 
 
@@ -149,11 +156,20 @@ class KetQuaGoogle(BaseModel):
     ten_dang_nhap: str
     vai_tro: str
     ho_ten: str
+    anh: str | None = None
     moi: bool  # True nếu vừa tạo tài khoản lần đầu
 
 
-def _phat_ve(nguoi: dict, moi: bool) -> dict:
+def _phat_ve(nguoi: dict, moi: bool, anh: str = "") -> dict:
+    if nguoi.get("bi_khoa"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản này đang bị khoá. Bạn liên hệ iMob để biết thêm.",
+        )
     db.ghi_nhan_dang_nhap(nguoi["ten_dang_nhap"])
+    if anh != (nguoi.get("anh_google") or ""):
+        db.dat_anh_google(nguoi["ten_dang_nhap"], anh)
+        nguoi = {**nguoi, "anh_google": anh or None}
     ve, het_han_sau = auth.tao_ve(nguoi["ten_dang_nhap"], nguoi["vai_tro"])
     return {
         "ve": ve,
@@ -161,6 +177,7 @@ def _phat_ve(nguoi: dict, moi: bool) -> dict:
         "ten_dang_nhap": nguoi["ten_dang_nhap"],
         "vai_tro": nguoi["vai_tro"],
         "ho_ten": nguoi.get("ho_ten") or "",
+        "anh": duong_dan_anh(nguoi),
         "moi": moi,
     }
 
@@ -186,7 +203,7 @@ def dang_nhap_google(yeu_cau: YeuCauGoogle, request: Request):
     # Đã có tài khoản gắn với Google này -> vào luôn.
     nguoi = db.lay_nguoi_dung_google(thong_tin["sub"])
     if nguoi is not None:
-        return _phat_ve(nguoi, moi=False)
+        return _phat_ve(nguoi, moi=False, anh=thong_tin["anh"])
 
     # Lần đầu -> tạo. KHÔNG áp giới hạn 3 lần đăng ký/giờ/IP như /api/dang-ky:
     # mỗi tài khoản ở đây cần một tài khoản Google thật đã xác minh email, nên
@@ -196,11 +213,11 @@ def dang_nhap_google(yeu_cau: YeuCauGoogle, request: Request):
         nguoi = db.them_thanh_vien_google(ten, ho_ten, thong_tin["sub"], thong_tin["email"])
         if nguoi is not None:
             log.info("Tạo tài khoản Google mới: %s", ten)
-            return _phat_ve(nguoi, moi=True)
+            return _phat_ve(nguoi, moi=True, anh=thong_tin["anh"])
         # Vướng: có thể chính người này vừa được tạo ở một lần bấm song song.
         nguoi = db.lay_nguoi_dung_google(thong_tin["sub"])
         if nguoi is not None:
-            return _phat_ve(nguoi, moi=False)
+            return _phat_ve(nguoi, moi=False, anh=thong_tin["anh"])
         # Còn lại là tên đã có người dùng -> thử tên kế tiếp.
 
     raise HTTPException(

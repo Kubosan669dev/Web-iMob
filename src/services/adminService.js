@@ -283,3 +283,23 @@ export function duyetTuLieu(ma, trangThai, lyDo = "") {
     than: { trang_thai: trangThai, ly_do: lyDo },
   });
 }
+
+// ---------- Quản lý tài khoản thành viên (09/12/2026) ----------
+// Gốc /api/quan-tri/tai-khoan — máy chủ đòi vai quan_tri ở mọi đường.
+const goc = (ten) => `/api/quan-tri/tai-khoan/${encodeURIComponent(ten)}`;
+
+export function danhSachTaiKhoan({ tim = "", trang = 1 } = {}) {
+  const q = new URLSearchParams({ trang: String(trang) });
+  if (tim.trim()) q.set("tim", tim.trim());
+  return goi(`/api/quan-tri/tai-khoan?${q}`);
+}
+export const chiTietTaiKhoan = (ten) => goi(goc(ten));
+export const suaTaiKhoan = (ten, { hoTen, soDienThoai, noiSong }) =>
+  goi(goc(ten), { method: "PUT", than: { ho_ten: hoTen, so_dien_thoai: soDienThoai, noi_song: noiSong } });
+export const khoaTaiKhoan = (ten, biKhoa) => goi(`${goc(ten)}/khoa`, { method: "PUT", than: { bi_khoa: biKhoa } });
+export const datMatKhauTaiKhoan = (ten, matKhauMoi) =>
+  goi(`${goc(ten)}/mat-khau`, { method: "PUT", than: { mat_khau_moi: matKhauMoi } });
+export const boAnhTaiKhoan = (ten) => goi(`${goc(ten)}/anh-dai-dien`, { method: "DELETE" });
+export const xoaTaiKhoan = (ten) => goi(goc(ten), { method: "DELETE" });
+export const lichSuChatTaiKhoan = (ten, truoc) => goi(`${goc(ten)}/lich-su-chat${truoc ? `?truoc=${truoc}` : ""}`);
+export const lichSuVrTaiKhoan = (ten, truoc) => goi(`${goc(ten)}/lich-su-vr${truoc ? `?truoc=${truoc}` : ""}`);

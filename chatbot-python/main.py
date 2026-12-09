@@ -40,6 +40,7 @@ from pydantic import BaseModel
 import api_anh
 import api_auth
 import api_bai_viet
+import api_ca_nhan
 import api_google
 import api_lien_he
 import api_noi_dung
@@ -171,6 +172,7 @@ app.include_router(api_anh.router)
 app.include_router(api_bai_viet.router)
 app.include_router(api_thanh_vien.router)
 app.include_router(api_google.router)
+app.include_router(api_ca_nhan.router)
 app.include_router(api_tu_lieu.router)
 
 # ============================================================

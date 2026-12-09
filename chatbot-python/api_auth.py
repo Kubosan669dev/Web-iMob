@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 import auth
 import db
+from api_thanh_vien import duong_dan_anh
 
 router = APIRouter(tags=["quan-tri"])
 
@@ -29,6 +30,7 @@ class KetQuaDangNhap(BaseModel):
     ten_dang_nhap: str
     vai_tro: str
     ho_ten: str = ""
+    anh: str | None = None
 
 
 @router.post("/api/dang-nhap", response_model=KetQuaDangNhap)
@@ -69,6 +71,14 @@ def dang_nhap(yeu_cau: YeuCauDangNhap, request: Request):
         )
 
     auth.xoa_dem_sai(request)
+    # Bị quản trị khoá (09/12/2026). Kiểm SAU mật khẩu: chỉ người biết đúng mật
+    # khẩu mới được biết tài khoản đang bị khoá, kẻ dò thì vẫn chỉ nhận câu
+    # "sai tên hoặc mật khẩu" như mọi lần.
+    if nguoi.get("bi_khoa"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản này đang bị khoá. Bạn liên hệ iMob để biết thêm.",
+        )
     # Thiếu vai thì coi là THÀNH VIÊN, tức quyền thấp nhất. Cột vai_tro trong
     # database là NOT NULL nên diện này gần như không xảy ra; để mặc định rơi
     # về quan_tri (như bản trước 21/09/2026) thì một dòng dữ liệu hỏng sẽ phát
@@ -82,5 +92,6 @@ def dang_nhap(yeu_cau: YeuCauDangNhap, request: Request):
         "ten_dang_nhap": nguoi["ten_dang_nhap"],
         "vai_tro": vai_tro,
         "ho_ten": nguoi.get("ho_ten") or "",
+        "anh": duong_dan_anh(nguoi),
     }
 

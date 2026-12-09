@@ -454,6 +454,12 @@ function DaDangNhap({ nguoi, tiep }) {
           Tiếp tục
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
+        <Link
+          to="/tai-khoan"
+          className="rounded-xl border border-line px-5 py-3.5 font-semibold text-ink transition-colors hover:border-brand hover:text-brand"
+        >
+          Trang cá nhân
+        </Link>
         <button
           type="button"
           onClick={dangXuat}

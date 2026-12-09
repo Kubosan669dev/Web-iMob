@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { BadgeCheck, Menu } from "lucide-react";
 import useTaiKhoan from "../../hooks/useTaiKhoan.js";
 import { tenGoi } from "../../services/taiKhoanService.js";
+import AnhDaiDien from "../tai-khoan/AnhDaiDien.jsx";
 import Container from "../ui/Container.jsx";
 import Logo from "../ui/Logo.jsx";
 import MobileMenu from "./MobileMenu.jsx";
@@ -73,16 +74,16 @@ export default function Navbar() {
 
           <div className="flex items-center justify-self-end gap-1">
             {/* Tài khoản (18/11/2026): chưa đăng nhập -> chữ "Đăng nhập";
-                đã đăng nhập -> chấm chữ cái đầu + tên, bấm vào để xem / đăng xuất. */}
+                đã đăng nhập -> ảnh đại diện + tên, bấm vào mở trang cá nhân
+                (/tai-khoan, 09/12/2026). */}
             <span className="mr-1 hidden h-5 w-px bg-line lg:block" aria-hidden="true" />
             {nguoi ? (
               <Link
-                to="/dang-nhap"
+                to="/tai-khoan"
+                title="Trang cá nhân"
                 className="mr-1 hidden items-center gap-2 whitespace-nowrap rounded-full py-1 pl-1 pr-3 text-sm font-medium text-ink-soft transition-colors hover:bg-mist hover:text-ink lg:inline-flex"
               >
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-xs font-semibold text-tren-brand">
-                  {tenGoi(nguoi).charAt(0).toUpperCase()}
-                </span>
+                <AnhDaiDien nguoi={nguoi} className="h-7 w-7 text-xs" />
                 {tenGoi(nguoi)}
               </Link>
             ) : (
