@@ -153,6 +153,8 @@ class HoSo(BaseModel):
     vai_tro: str
     tao_luc: str | None = None
     dang_nhap_luc: str | None = None
+    # Chỉ có ở tài khoản tạo bằng Google (api_google.py).
+    email: str | None = None
 
 
 class KetQuaDangKy(BaseModel):
@@ -190,6 +192,7 @@ def _ra_ho_so(nguoi: dict) -> dict:
         "vai_tro": nguoi.get("vai_tro") or auth.VAI_THANH_VIEN,
         "tao_luc": gio("tao_luc"),
         "dang_nhap_luc": gio("dang_nhap_luc"),
+        "email": nguoi.get("email"),
     }
 
 
@@ -280,6 +283,14 @@ def doi_mat_khau(
     nguoi = db.lay_nguoi_dung(ten)
     if nguoi is None:
         raise _khong_con_tai_khoan()
+
+    # Tài khoản tạo bằng Google không có mật khẩu. Không chặn ở đây thì người
+    # ta gõ gì cũng nhận "Mật khẩu hiện tại không đúng" mà không hiểu vì sao.
+    if nguoi["mat_khau_hash"] == db.MAT_KHAU_GOOGLE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tài khoản này đăng nhập bằng Google nên không có mật khẩu để đổi.",
+        )
 
     if not auth.kiem_mat_khau(yeu_cau.mat_khau_cu, nguoi["mat_khau_hash"]):
         auth.ghi_nhan_sai(request)

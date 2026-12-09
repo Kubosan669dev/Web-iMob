@@ -68,3 +68,11 @@ export const API_BASE_URL = API_URL_THO
       ""
     )
   : "";
+
+// Client ID của nút "Tiếp tục với Google" (ứng dụng "iMob" trên Google Cloud,
+// tạo 09/12/2026 bằng tài khoản admin@imob.vn). Mã CÔNG KHAI — Google thiết kế
+// để nằm trong mã gửi về trình duyệt, không phải bí mật. Đổi ở đây thì đổi cả
+// GOOGLE_CLIENT_ID trong chatbot-python/api_google.py, lệch là máy chủ từ chối
+// mọi lần đăng nhập Google.
+export const GOOGLE_CLIENT_ID =
+  "898773352195-g18c8ge3tad414jjhokrnb097jm306cr.apps.googleusercontent.com";

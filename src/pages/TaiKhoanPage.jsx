@@ -16,6 +16,7 @@ import {
   AtSign,
 } from "lucide-react";
 import Logo from "../components/ui/Logo.jsx";
+import NutGoogle from "../components/tai-khoan/NutGoogle.jsx";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
 import useTaiKhoan from "../hooks/useTaiKhoan.js";
 import {
@@ -249,7 +250,9 @@ export default function TaiKhoanPage({ che = "dang-nhap" }) {
                 )}
               </h1>
               <p className="mt-2 text-[0.9375rem] text-ink-soft">
-                {dangKyMo ? "Chưa tới một phút, không cần email." : "Dùng tên đăng nhập bạn đã tạo."}
+                {dangKyMo
+                  ? "Một chạm bằng Google, hoặc tự đặt tên đăng nhập."
+                  : "Bằng tài khoản Google, hoặc tên đăng nhập bạn đã tạo."}
               </p>
 
               {/* Thẻ chuyển: viên thuốc trượt theo thẻ đang mở */}
@@ -283,7 +286,30 @@ export default function TaiKhoanPage({ che = "dang-nhap" }) {
                 })}
               </div>
 
-              <form onSubmit={gui} className="mt-7 space-y-5" noValidate>
+              {/* Google trước: nhanh nhất, không phải nghĩ tên hay mật khẩu */}
+              <div className="mt-7">
+                <NutGoogle che={che} khiXong={() => navigate(tiep, { replace: true })} khiLoi={setLoi}>
+                  <p className="mt-2.5 text-center text-xs leading-relaxed text-ink-faint">
+                    Lần đầu dùng Google, iMob tạo tài khoản với tên và email của bạn. Tiếp tục là bạn đồng ý với{" "}
+                    <Link to="/terms-of-service" className="underline underline-offset-2 hover:text-brand">
+                      điều khoản
+                    </Link>{" "}
+                    và{" "}
+                    <Link to="/privacy-policy" className="underline underline-offset-2 hover:text-brand">
+                      chính sách bảo mật
+                    </Link>
+                    .
+                  </p>
+                </NutGoogle>
+              </div>
+
+              <div className="mt-6 flex items-center gap-3 text-xs font-medium uppercase tracking-[0.14em] text-ink-faint">
+                <span className="h-px flex-1 bg-line" />
+                {dangKyMo ? "hoặc tự đặt tên đăng nhập" : "hoặc dùng tên đăng nhập"}
+                <span className="h-px flex-1 bg-line" />
+              </div>
+
+              <form onSubmit={gui} className="mt-6 space-y-5" noValidate>
                 {dangKyMo && (
                   <O
                     nhan="Họ và tên"

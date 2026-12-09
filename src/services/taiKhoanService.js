@@ -6,6 +6,7 @@ import { API_BASE_URL } from "../utils/constants.js";
 // Gọi API có sẵn trong chatbot-python/:
 //   POST /api/dang-ky   { ten_dang_nhap, mat_khau, ho_ten } -> vé, vào luôn
 //   POST /api/dang-nhap { ten_dang_nhap, mat_khau }         -> vé
+//   POST /api/dang-nhap-google { credential }               -> vé (09/12/2026)
 // Hai đường này dùng chung bảng tài khoản với /admin; vai trò nằm trong vé.
 //
 // Vé cất ở localStorage (khác /admin dùng sessionStorage): người dùng thường
@@ -102,6 +103,13 @@ export async function dangKy({ hoTen, tenDangNhap, matKhau }) {
       mat_khau: matKhau,
     }),
   );
+}
+
+// credential: chuỗi Google trả về sau khi người dùng chọn tài khoản (ID token).
+// Máy chủ tự kiểm chữ ký của Google rồi phát vé của iMob — y như đăng nhập
+// bằng mật khẩu, nên từ đây mọi chỗ khác không phân biệt hai cách vào.
+export async function dangNhapGoogle(credential) {
+  return luuVe(await goi("/api/dang-nhap-google", { credential }));
 }
 
 // Tên gọi ngắn để chào: chữ cuối của họ tên ("Trần Văn Nam" -> "Nam").
