@@ -1126,7 +1126,12 @@ export default function AdminPage() {
     // Cột trái xanh rừng + vùng nội dung nền kem, thẻ trắng viền mảnh — cùng
     // một hệ thiết kế với website (đổi 17/11/2026). Màu đều lấy từ bảng màu
     // nên đổi bảng ở mục Giao diện thì trang này đổi theo.
-    <div className="min-h-screen bg-paper pb-28 text-ink lg:grid lg:grid-cols-[15rem_1fr]">
+    //
+    // pb-28 (chừa chỗ cho thanh "Lưu thay đổi" cố định ở đáy) đặt ở CỘT PHẢI,
+    // không đặt ở khung ngoài: đặt ngoài thì phần đệm nằm ngoài lưới, cột trái
+    // (sticky trong ô lưới của nó) bị đẩy lên khi cuộn tới cuối trang và để lại
+    // một mảng trắng bên dưới (thấy 09/12/2026 ở mục Tài khoản).
+    <div className="min-h-screen bg-paper text-ink lg:grid lg:grid-cols-[15rem_1fr]">
       {/* ---------- Cột trái ---------- */}
       <aside className="bg-brand-deep text-tren-brand lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
         <div className="flex items-center gap-2.5 px-5 pb-4 pt-5 lg:pb-2">
@@ -1152,7 +1157,7 @@ export default function AdminPage() {
         </div>
       </aside>
 
-      <div className="min-w-0">
+      <div className="min-w-0 pb-28">
         {/* ---------- Thanh trên ---------- */}
         <header className="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur-xl">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
