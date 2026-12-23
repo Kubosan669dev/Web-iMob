@@ -37,6 +37,9 @@ import duLieu from "../data/tourVr360.json";
 // Đi lại bên trong tour thì cột trái không chạy theo — Panoee không báo ra
 // ngoài khung nhúng đang ở cảnh nào.
 //
+// Tour có `nhung` (bản thử IMOB360) thì không có danh sách điểm: cột trái chỉ
+// còn ghi chú, cả tour nằm trong một khung.
+//
 // Dữ liệu: data/tourVr360.json. Nút chat nổi được tắt trên trang này (xem
 // Layout.jsx) vì nó đè lên nút toàn màn hình ở góc phải của tour.
 // ============================================================
@@ -46,6 +49,13 @@ const TOURS = duLieu.tours;
 // Phải dùng dạng tour.panoee.net/<tour>/<cảnh>. Dạng /iframe/<tour>/<cảnh>
 // trả về trang 404 của Panoee (đã thử 16/10/2026).
 const linkCanh = (tour, canh) => `https://tour.panoee.net/${tour.id}/${canh}`;
+
+// Tour nhúng nguyên khối (23/12/2026, bản chạy thử IMOB360): `nhung` là địa
+// chỉ /embed/<số>. Nền tảng này chưa có đường dẫn tới từng cảnh, nên cả tour
+// nằm trong một khung và người xem đi lại bên trong tour.
+const linkKhung = (tour, diem) => tour.nhung ?? linkCanh(tour, diem.canh);
+// Trang xem riêng của IMOB360: /tour/<số> (cùng số với /embed/<số>).
+const linkTrangRieng = (tour) => tour.nhung?.replace("/embed/", "/tour/");
 
 const BIEU_TUONG = {
   "toan-canh": Earth,
@@ -138,7 +148,13 @@ export default function TourVr360Page() {
   useEffect(() => {
     if (!daDangNhap) return undefined;
     const hen = setTimeout(
-      () => ghiLichSuVr({ tour: tour.khoa, diem: diem.id, tenTour: tour.ten, tenDiem: diem.ten }),
+      () =>
+        ghiLichSuVr({
+          tour: tour.khoa,
+          diem: diem.id,
+          tenTour: tour.ten,
+          tenDiem: diem.ten,
+        }),
       3000,
     );
     return () => clearTimeout(hen);
@@ -192,95 +208,123 @@ export default function TourVr360Page() {
                     onClick={() => doiTour(t.khoa)}
                     aria-pressed={t.khoa === tour.khoa}
                     className={
-                      "flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand " +
+                      "flex-1 rounded-lg px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand " +
                       (t.khoa === tour.khoa
                         ? "bg-paper text-brand shadow-soft"
                         : "text-ink-soft hover:text-ink")
                     }
                   >
-                    {t.ten}
+                    {t.nhan ?? t.ten}
+                    {t.banThu && (
+                      <span className="ml-1.5 rounded bg-brand-soft px-1.5 py-0.5 align-[0.1em] text-[0.625rem] font-bold uppercase tracking-wide text-brand">
+                        Thử
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
             )}
-            <label className="relative mt-3 block">
-              <span className="sr-only">Tìm điểm ngắm</span>
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-faint"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={tu}
-                onChange={(e) => setTu(e.target.value)}
-                placeholder="Tìm điểm ngắm…"
-                className="w-full rounded-xl border border-line bg-mist/50 py-2.5 pr-3 pl-10 text-[0.9375rem] text-ink placeholder:text-ink-faint focus:border-brand focus:bg-paper focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-4 sm:px-5">
-            <p className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">
-              Danh sách điểm ngắm ({danhSach.length})
-            </p>
-            {chiaMuc(danhSach).map((muc) => (
-              <div key={muc.ten} className="mt-4 first:mt-3">
-                <p className="px-1 pb-2 text-[0.8125rem] font-semibold text-ink">
-                  {muc.ten}{" "}
-                  <span className="font-normal text-ink-faint">
-                    · {muc.diem.length}
-                  </span>
-                </p>
-                <ul className="space-y-2">
-                  {muc.diem.map((d) => {
-                    const Icon = BIEU_TUONG[d.loai] ?? Landmark;
-                    const dangChon = d.id === chon;
-                    return (
-                      <li key={d.id}>
-                        <button
-                          type="button"
-                          onClick={() => setChon(d.id)}
-                          aria-current={dangChon ? "true" : undefined}
-                          className={
-                            "flex w-full items-center gap-3 rounded-xl border-l-[3px] px-4 py-3 text-left text-[0.9375rem] transition-colors focus-visible:outline-2 focus-visible:outline-brand " +
-                            (dangChon
-                              ? "border-brand bg-brand-soft font-semibold text-ink"
-                              : "border-transparent bg-mist/60 text-ink-soft hover:bg-mist hover:text-ink")
-                          }
-                        >
-                          <Icon
-                            className={
-                              "h-4.5 w-4.5 shrink-0 " +
-                              (dangChon ? "text-brand" : "text-ink-faint")
-                            }
-                            aria-hidden="true"
-                          />
-                          {d.ten}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-            {danhSach.length === 0 && (
-              <p className="px-1 py-4 text-sm text-ink-faint">
-                Không có điểm nào khớp “{tu}”. Thử gõ ngắn hơn, ví dụ “Hoa Yên”.
-              </p>
+            {!tour.nhung && (
+              <label className="relative mt-3 block">
+                <span className="sr-only">Tìm điểm ngắm</span>
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-faint"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={tu}
+                  onChange={(e) => setTu(e.target.value)}
+                  placeholder="Tìm điểm ngắm…"
+                  className="w-full rounded-xl border border-line bg-mist/50 py-2.5 pr-3 pl-10 text-[0.9375rem] text-ink placeholder:text-ink-faint focus:border-brand focus:bg-paper focus:outline-none"
+                />
+              </label>
             )}
           </div>
 
-          {/* Mô tả điểm đang xem — luôn nằm đáy cột */}
-          <div className="border-t border-line bg-mist px-5 py-5 sm:px-6">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand">
-              {diem.ten}
-            </p>
-            {/* Điểm chưa có mô tả: chỉ ghi mục + cách xem, KHÔNG tự bịa nội dung. */}
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
-              {diem.moTa ??
-                `${tenMuc(diem.loai)} · Kéo để nhìn quanh, bấm các mũi tên trong tour để đi sang cảnh khác.`}
-            </p>
-          </div>
+          {tour.nhung ? (
+            <div className="min-h-0 flex-1 px-5 pt-5 pb-4 sm:px-6">
+              <p className="rounded-xl border border-dashed border-brand/40 bg-brand-soft/50 px-4 py-3 text-sm leading-relaxed text-ink-soft">
+                <span className="font-semibold text-ink">Bản chạy thử</span>{" "}
+                trên nền tảng IMOB360. Các cảnh nằm ngay trong tour: kéo để nhìn
+                quanh, bấm các điểm trong ảnh để đi tiếp.
+              </p>
+              <a
+                href={linkTrangRieng(tour)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-block text-sm font-semibold text-brand hover:underline"
+              >
+                Mở tour ở tab mới ↗
+              </a>
+            </div>
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-4 sm:px-5">
+              <p className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">
+                Danh sách điểm ngắm ({danhSach.length})
+              </p>
+              {chiaMuc(danhSach).map((muc) => (
+                <div key={muc.ten} className="mt-4 first:mt-3">
+                  <p className="px-1 pb-2 text-[0.8125rem] font-semibold text-ink">
+                    {muc.ten}{" "}
+                    <span className="font-normal text-ink-faint">
+                      · {muc.diem.length}
+                    </span>
+                  </p>
+                  <ul className="space-y-2">
+                    {muc.diem.map((d) => {
+                      const Icon = BIEU_TUONG[d.loai] ?? Landmark;
+                      const dangChon = d.id === chon;
+                      return (
+                        <li key={d.id}>
+                          <button
+                            type="button"
+                            onClick={() => setChon(d.id)}
+                            aria-current={dangChon ? "true" : undefined}
+                            className={
+                              "flex w-full items-center gap-3 rounded-xl border-l-[3px] px-4 py-3 text-left text-[0.9375rem] transition-colors focus-visible:outline-2 focus-visible:outline-brand " +
+                              (dangChon
+                                ? "border-brand bg-brand-soft font-semibold text-ink"
+                                : "border-transparent bg-mist/60 text-ink-soft hover:bg-mist hover:text-ink")
+                            }
+                          >
+                            <Icon
+                              className={
+                                "h-4.5 w-4.5 shrink-0 " +
+                                (dangChon ? "text-brand" : "text-ink-faint")
+                              }
+                              aria-hidden="true"
+                            />
+                            {d.ten}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+              {danhSach.length === 0 && (
+                <p className="px-1 py-4 text-sm text-ink-faint">
+                  Không có điểm nào khớp “{tu}”. Thử gõ ngắn hơn, ví dụ “Hoa
+                  Yên”.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Mô tả điểm đang xem — luôn nằm đáy cột (tour nhúng thì không có) */}
+          {!tour.nhung && (
+            <div className="border-t border-line bg-mist px-5 py-5 sm:px-6">
+              <p className="text-sm font-semibold uppercase tracking-wide text-brand">
+                {diem.ten}
+              </p>
+              {/* Điểm chưa có mô tả: chỉ ghi mục + cách xem, KHÔNG tự bịa nội dung. */}
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+                {diem.moTa ??
+                  `${tenMuc(diem.loai)} · Kéo để nhìn quanh, bấm các mũi tên trong tour để đi sang cảnh khác.`}
+              </p>
+            </div>
+          )}
         </aside>
 
         {/* ---------- Khung tour ---------- */}
@@ -288,7 +332,7 @@ export default function TourVr360Page() {
           <iframe
             key={`${tour.khoa}/${diem.canh}`}
             title={`Tour 360° ${tour.tenDayDu}: ${diem.ten}`}
-            src={linkCanh(tour, diem.canh)}
+            src={linkKhung(tour, diem)}
             className="absolute inset-0 h-full w-full border-0"
             allow="autoplay; accelerometer; gyroscope; fullscreen; xr-spatial-tracking"
             allowFullScreen
