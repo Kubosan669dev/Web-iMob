@@ -1,5 +1,5 @@
 {
-  "_note": "Các tour 360° của trang /tour-360 (mục VR360 trên thanh menu). Mỗi tour một danh sách điểm ngắm; mỗi điểm là MỘT cảnh trên Panoee: `canh` là đường dẫn cảnh (slug), tour.panoee.net/<id tour>/<canh> mở thẳng cảnh đó. Thêm tour: thêm một khối vào `tours` (khoá `khoa` dùng trên địa chỉ: /tour-360?tour=<khoa>). Thêm điểm: mở tour trên Panoee, bấm sang cảnh cần thêm, chép phần cuối địa chỉ vào `canh`. Cảnh không có đường dẫn chữ (slug trống) thì `canh` là MÃ CẢNH 24 ký tự — Panoee nhận cả hai dạng. `loai` quyết định biểu tượng VÀ mục hiển thị (xem NHOM_HIEN_THI trong TourVr360Page.jsx): toan-canh | chua | thien-nhien | nuoc | van-hoa | cho | an-uong | tien-ich | giao-thong | cong-nghiep | co-quan | truong-hoc. `moTa` không bắt buộc — điểm chưa có mô tả thì khung dưới chỉ hiện tên mục, đừng bịa mô tả cho đủ. Danh sách Quảng Tân lấy theo mục Virtual Tour của bandosoxaquangtan.vn (cùng là sản phẩm iMob), câu chữ đã bớt từ ngữ quảng cáo. Mô tả viết thận trọng: chuyện dân gian ghi 'tương truyền', không nêu năm, số đo hay danh hiệu chưa đối chiếu. Cập nhật 26/10/2026: tour Yên Tử thêm nhiều nhóm cảnh (đền, chùa, cơ quan, trường học); 2 nhóm chưa có cảnh nào (Tượng Phật Hoàng, Khu Tháp Tổ) chưa đưa vào.",
+  "_note": "Các tour 360° của trang /tour-360 (mục VR360 trên thanh menu). Mỗi tour một danh sách điểm ngắm; mỗi điểm là MỘT cảnh trên Panoee: `canh` là đường dẫn cảnh (slug), tour.panoee.net/<id tour>/<canh> mở thẳng cảnh đó. Thêm tour: thêm một khối vào `tours` (khoá `khoa` dùng trên địa chỉ: /tour-360?tour=<khoa>). Thêm điểm: mở tour trên Panoee, bấm sang cảnh cần thêm, chép phần cuối địa chỉ vào `canh`. Cảnh không có đường dẫn chữ (slug trống) thì `canh` là MÃ CẢNH 24 ký tự — Panoee nhận cả hai dạng. `loai` quyết định biểu tượng VÀ mục hiển thị (xem NHOM_HIEN_THI trong TourVr360Page.jsx): toan-canh | chua | thien-nhien | nuoc | van-hoa | cho | an-uong | tien-ich | giao-thong | cong-nghiep | co-quan | truong-hoc. `moTa` không bắt buộc — điểm chưa có mô tả thì khung dưới chỉ hiện tên mục, đừng bịa mô tả cho đủ. Tour nhúng nguyên khối (23/12/2026, nền tảng IMOB360 imob360.hangdaaodieu.com): ghi `nhung` = địa chỉ /embed/<số>, không cần `id`/`canh`/`canhMacDinh`; nền tảng này chưa có đường dẫn tới từng cảnh nên chỉ để MỘT điểm ngắm `toan-tour`, đi lại bên trong tour. `nhan` (không bắt buộc) là chữ ngắn trên nút chọn tour thay cho `ten`; `banThu: true` hiện nhãn \"Thử\" trên nút chọn tour. Danh sách Quảng Tân lấy theo mục Virtual Tour của bandosoxaquangtan.vn (cùng là sản phẩm iMob), câu chữ đã bớt từ ngữ quảng cáo. Mô tả viết thận trọng: chuyện dân gian ghi 'tương truyền', không nêu năm, số đo hay danh hiệu chưa đối chiếu. Cập nhật 26/10/2026: tour Yên Tử thêm nhiều nhóm cảnh (đền, chùa, cơ quan, trường học); 2 nhóm chưa có cảnh nào (Tượng Phật Hoàng, Khu Tháp Tổ) chưa đưa vào.",
   "tours": [
     {
       "khoa": "yen-tu",
@@ -371,6 +371,21 @@
           "loai": "nuoc",
           "moTa": "Ngọn thác nhiều tầng giữa đại ngàn Quảng Tân, dòng nước đổ xuống trắng xoá như làn mây, không gian hoang sơ và mát lành.",
           "canh": "8-1"
+        }
+      ]
+    },
+    {
+      "khoa": "imob360-yen-tu",
+      "ten": "Núi Yên Tử",
+      "tenDayDu": "Núi Yên Tử (IMOB360, bản chạy thử)",
+      "nhan": "IMOB360",
+      "banThu": true,
+      "nhung": "https://imob360.hangdaaodieu.com/embed/5",
+      "diemNgam": [
+        {
+          "id": "toan-tour",
+          "ten": "Núi Yên Tử",
+          "loai": "toan-canh"
         }
       ]
     }
